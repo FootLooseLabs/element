@@ -1,6 +1,7 @@
 import { DefaultConfig } from "./config.js";
 import { DOMComponentRegistry } from "./dom_component_registry.js";
 import { stringToHTMLFrag } from "./utils.js";
+import { watchRemoval } from "./removal.js";
 
 /**
  * DOM rendering methods mixed into DOMComponent.
@@ -61,6 +62,7 @@ const DOMRendererMethods = {
     // ─── Core render ─────────────────────────────────────────────────────────
 
     async _doRender() {
+        if (this.__removed) return;   // removed from the page: it renders no more (removal.js)
         const stores = this._getStoreSnapshot();
         let _rendered;
 
@@ -86,6 +88,7 @@ const DOMRendererMethods = {
         this.__processRenderedFragEventListeners();
         this.__stampRenderedAttrs();
         this.__patchDOM();
+        if (this._getDomNode()) watchRemoval(this);
 
         DefaultConfig.DEBUG_SCOPE.debugLastRenderedCmp = this;
 
@@ -254,7 +257,11 @@ const DOMRendererMethods = {
         // Full swap: snapshot focus first, then return it to the same control in the new tree.
         const focus   = this.__captureFocus(cmpDomNode);
         const newRoot = this._renderedFrag.firstElementChild;
-        cmpDomNode.replaceWith(this._renderedFrag);
+        // its first render: its element gives its place to its markup — not a removal (removal.js)
+        const swap = cmpDomNode === this;
+        if (swap) this._swappingForRender = true;
+        try { cmpDomNode.replaceWith(this._renderedFrag); }
+        finally { if (swap) this._swappingForRender = false; }
         this.__restoreFocus(focus, newRoot);
     },
 

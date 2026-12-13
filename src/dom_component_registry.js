@@ -25,6 +25,12 @@ class DOMComponentRegistry {
 		return this.components;
 	}
 
+	/** A removed component let go (removal.js): no longer found, nor kept from being collected. */
+	static forget(instance) {
+		const entry = DOMComponentRegistry.find(instance.domElName);
+		if (entry) entry.instances = entry.instances.filter((i) => i !== instance);
+	}
+
 	static findInstance(uid) {
 	  	var parent = null;
 	    var entry = DOMComponentRegistry.list().find(_entry => {
@@ -81,7 +87,7 @@ class DOMComponentRegistry {
 	    	 }))
 	    }
 
-		if(_entry){
+		if(_entry && !instance.__removed){   // removed while it was looked up: never registered (removal.js)
 			_entry.instances.push(instance);
 		}
 	}

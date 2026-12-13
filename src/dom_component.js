@@ -1,5 +1,6 @@
 import { randomString } from "./utils.js";
 import { DOMComponentRegistry } from "./dom_component_registry.js";
+import { installRemoval } from "./removal.js";
 import { PostOffice } from "./post_office.js";
 import { DataSource } from "./data_source.js";
 import { DefaultConfig } from "./config.js";
@@ -159,9 +160,8 @@ class DOMComponent extends HTMLElement {
 
     _subscribeToStores() {
         if (!this.stores) return;
-        for (const key in this.stores) {
-            this.stores[key].subscribe(() => this._scheduleRender());
-        }
+        // kept, to be let go at its removal (removal.js)
+        this._storeUnsubs = Object.keys(this.stores).map((key) => this.stores[key].subscribe(() => this._scheduleRender()));
     }
 
     // ─── Interfaces & advertising ─────────────────────────────────────────────
@@ -283,6 +283,7 @@ class DOMComponent extends HTMLElement {
     // ─── Compose helper (class-level) ─────────────────────────────────────────
 
     static _composeSelf() {
+        installRemoval(this.prototype.constructor);   // disconnectedCallback at its removal only (removal.js)
         DOMComponentRegistry.register(this.prototype.constructor);
     }
 
